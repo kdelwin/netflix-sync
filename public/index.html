@@ -89,6 +89,8 @@
   .ctrl .round { width:56px; height:56px; border-radius:50%; display:grid; place-items:center; background:var(--panel2); border:1px solid var(--line); color:var(--text); transition:background .15s; }
   .ctrl:hover .round { background:#2c2c31; }
   .ctrl.on .round { background:#3f1215; border-color:#7f1d1d; color:#f87171; }
+  .ctrl.bot.on .round { background:#14261b; border-color:#166534; color:#4ade80; }
+  .person.bot .avatar { background:linear-gradient(135deg, var(--red), #7c3aed); color:#fff; }
   .ctrl.leave .round { background:var(--red); border-color:var(--red); color:#fff; }
   .ctrl.leave:hover .round { background:var(--red2); }
 
@@ -127,6 +129,7 @@
   <symbol id="i-user" viewBox="0 0 24 24"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></symbol>
   <symbol id="i-hash" viewBox="0 0 24 24"><line x1="4" x2="20" y1="9" y2="9"/><line x1="4" x2="20" y1="15" y2="15"/><line x1="10" x2="8" y1="3" y2="21"/><line x1="16" x2="14" y1="3" y2="21"/></symbol>
   <symbol id="i-users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></symbol>
+  <symbol id="i-bot" viewBox="0 0 24 24"><path d="M12 8V4H8"/><rect width="16" height="12" x="4" y="8" rx="2"/><path d="M2 14h2"/><path d="M20 14h2"/><path d="M15 13v2"/><path d="M9 13v2"/></symbol>
   <symbol id="i-chat" viewBox="0 0 24 24"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/></symbol>
   <symbol id="i-login" viewBox="0 0 24 24"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><polyline points="10 17 15 12 10 7"/><line x1="15" x2="3" y1="12" y2="12"/></symbol>
   <symbol id="i-logout" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/></symbol>
@@ -175,6 +178,7 @@
   </main>
   <footer>
     <button id="btnMute" class="ctrl" type="button"><span class="round"><svg class="ico lg"><use href="#i-mic"/></svg></span><span class="lbl">Silenciar</span></button>
+    <button id="btnBot" class="ctrl bot" type="button"><span class="round"><svg class="ico lg"><use href="#i-bot"/></svg></span><span class="lbl">Compa IA</span></button>
     <button id="btnLeave" class="ctrl leave" type="button"><span class="round"><svg class="ico lg"><use href="#i-phone-off"/></svg></span><span>Salir</span></button>
   </footer>
 </section>
@@ -233,6 +237,7 @@
       return;
     }
     audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    setupAudioGraph();
     store.set('voz_name', myName); store.set('voz_room', room);
     history.replaceState(null, '', '/?sala=' + encodeURIComponent(room));
     $('join').classList.add('hidden'); $('call').classList.remove('hidden');
@@ -255,6 +260,8 @@
     };
     ws.onmessage = (e) => { let m; try { m = JSON.parse(e.data); } catch { return; } handle(m); };
     ws.onclose = () => {
+      if (bot.ws) stopBot(true);
+      botHost = null; botCard(false);
       for (const id of [...peers.keys()]) removePeer(id, true);
       if (!joined) return;
       setState('Reconectando…', 'warn');
@@ -272,6 +279,7 @@
       case 'peers':
         me = m.you;
         for (const p of m.peers) await makePeer(p.id, p.name, true);
+        botHost = m.bot; botCard(!!m.bot, m.bot?.name); botButton();
         updateCount();
         break;
       case 'presence':
@@ -293,6 +301,9 @@
         chatMsg(m.id === me ? 'Tú' : m.name, m.text, m.at, m.id === me);
         if (m.id !== me) { beep(660, 90); if (document.hidden) { unread++; document.title = `(${unread}) Voz`; } }
         break;
+      case 'bot':
+        onBotMsg(m);
+        break;
       case 'status': {
         const p = peers.get(m.id); if (!p) break;
         p.muted = m.muted; setMicIcon(p.el, m.muted);
@@ -307,11 +318,13 @@
     const p = { id, name, pc, queue: [], muted: false };
     peers.set(id, p);
     p.el = addPerson(id, name, null, false);
-    for (const t of localStream.getTracks()) pc.addTrack(t, localStream);
+    for (const t of outStream.getTracks()) pc.addTrack(t, outStream);
 
     pc.onicecandidate = (e) => { if (e.candidate) wsSend({ type: 'signal', to: id, data: { candidate: e.candidate } }); };
     pc.ontrack = (e) => {
       const stream = e.streams[0];
+      p.stream = stream;
+      if (bot.ws) botAddSource(p.id, stream, false);
       if (!p.audio) {
         p.audio = new Audio(); p.audio.autoplay = true; p.audio.playsInline = true;
         document.body.appendChild(p.audio);
@@ -355,10 +368,218 @@
 
   function removePeer(id, silent) {
     const p = peers.get(id); if (!p) return;
+    const bs = bot.sources.get(id); if (bs) { try { bs.disconnect(); } catch {} bot.sources.delete(id); }
     try { p.pc.close(); } catch {}
     if (p.audio) { p.audio.srcObject = null; p.audio.remove(); }
     p.el.remove(); peers.delete(id);
     if (!silent) updateCount();
+  }
+
+
+  // ---------- Compa IA (agente de voz de ElevenLabs) ----------
+  // Quien lo invita lo conecta desde su navegador: le manda el audio de TODOS los de la llamada
+  // y mezcla la voz del agente en su propio audio de salida, así todos lo escuchan.
+  const AGENT_ID = 'agent_8701ma3jmavyf24bgd393a4xfbds';
+  const BOT_NAME = 'Compa IA';
+  let micSource = null, outDest = null, outStream = null, agentBus = null;
+  let botHost = null;   // { id, name } de quien tiene al compa en la llamada
+  let botEl = null;
+  const bot = { ws: null, node: null, sink: null, sources: new Map(), micGain: null, pcm: [], ratio: 3,
+                outRate: 16000, playHead: 0, playing: new Set(), speaking: false, quietSince: 0, timer: null, ready: false, cutId: -1 };
+
+  function setupAudioGraph() {
+    micSource = audioCtx.createMediaStreamSource(localStream);
+    outDest = audioCtx.createMediaStreamDestination();
+    micSource.connect(outDest);
+    agentBus = audioCtx.createGain();
+    agentBus.connect(outDest);
+    agentBus.connect(audioCtx.destination);
+    outStream = outDest.stream;
+  }
+
+  function botCard(show, hostName) {
+    if (!show) { botEl?.remove(); botEl = null; return; }
+    if (!botEl) {
+      botEl = document.createElement('div');
+      botEl.className = 'person bot';
+      botEl.innerHTML = '<div class="avatar"><svg class="ico"><use href="#i-bot"/></svg></div><div class="pinfo"><div class="pname"></div><div class="tag"></div></div><span class="mic"></span>';
+      botEl.querySelector('.pname').textContent = BOT_NAME;
+      $('list').appendChild(botEl);
+    }
+    botEl.querySelector('.tag').textContent = hostName ? `Lo invitó ${hostName}` : 'En la llamada';
+  }
+  function botSpeakingUI(on) {
+    if (!botEl) return;
+    botEl.classList.toggle('speaking', on);
+    botEl.querySelector('.tag').textContent = on ? 'Hablando' : (botHost ? `Lo invitó ${botHost.id === me ? 'tú' : botHost.name}` : '');
+  }
+  function botButton() {
+    const b = $('btnBot'), mine = botHost && botHost.id === me;
+    b.classList.toggle('on', !!mine);
+    b.disabled = !!(botHost && !mine);
+    b.querySelector('.lbl').textContent = mine ? 'Sacar compa' : (botHost ? 'Compa activo' : 'Compa IA');
+  }
+
+  function onBotMsg(m) {
+    if (m.state === 'on') {
+      botHost = { id: m.by, name: m.name };
+      botCard(true, m.by === me ? 'tú' : m.name);
+      sysMsg(`${m.by === me ? 'Invitaste' : m.name + ' invitó'} al ${BOT_NAME}`, 'i-bot');
+      if (m.by === me) startBot();
+    } else if (m.state === 'off') {
+      if (m.by === me) stopBot(true);
+      if (botHost) sysMsg(`El ${BOT_NAME} salió de la llamada`, 'i-logout');
+      botHost = null; botCard(false);
+    } else if (m.state === 'busy') {
+      toast(`${m.name} ya tiene al ${BOT_NAME} en la llamada`);
+    } else if (m.state === 'speaking' || m.state === 'quiet') {
+      botSpeakingUI(m.state === 'speaking');
+    } else if (m.state === 'text') {
+      chatMsg(BOT_NAME, m.text, m.at, false);
+    }
+    botButton();
+  }
+
+  $('btnBot').onclick = () => {
+    if (botHost && botHost.id === me) { stopBot(); return; }
+    if (botHost) return;
+    $('btnBot').disabled = true;
+    wsSend({ type: 'bot', state: 'on' });
+  };
+
+  const WORKLET = `
+    class Tap extends AudioWorkletProcessor {
+      process(inputs) { const ch = inputs[0] && inputs[0][0]; if (ch) this.port.postMessage(ch.slice(0)); return true; }
+    }
+    registerProcessor('tap', Tap);`;
+
+  function b64FromInt16(int16) {
+    const bytes = new Uint8Array(int16.buffer);
+    let s = ''; for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+    return btoa(s);
+  }
+
+  function botAddSource(key, stream, isMine) {
+    if (!bot.node || bot.sources.has(key)) return;
+    const src = audioCtx.createMediaStreamSource(stream);
+    if (isMine) { bot.micGain = audioCtx.createGain(); src.connect(bot.micGain).connect(bot.node); }
+    else src.connect(bot.node);
+    bot.sources.set(key, src);
+  }
+
+  async function startBot() {
+    try {
+      if (!bot.node) {
+        const url = URL.createObjectURL(new Blob([WORKLET], { type: 'text/javascript' }));
+        await audioCtx.audioWorklet.addModule(url);
+        bot.node = new AudioWorkletNode(audioCtx, 'tap', { channelCount: 1, channelCountMode: 'explicit', channelInterpretation: 'speakers' });
+        bot.sink = audioCtx.createGain(); bot.sink.gain.value = 0;
+        bot.node.connect(bot.sink).connect(audioCtx.destination);
+        bot.node.port.onmessage = (e) => onMicFrames(e.data);
+      }
+      bot.ratio = audioCtx.sampleRate / 16000;
+      botAddSource('me', localStream, true);
+      for (const p of peers.values()) if (p.stream) botAddSource(p.id, p.stream, false);
+
+      const names = [myName, ...[...peers.values()].map((p) => p.name)].join(', ');
+      bot.ready = false; bot.pcm = []; bot.cutId = -1; bot.frac = 0;
+      bot.ws = new WebSocket('wss://api.elevenlabs.io/v1/convai/conversation?agent_id=' + AGENT_ID);
+      bot.ws.onopen = () => bot.ws.send(JSON.stringify({ type: 'conversation_initiation_client_data', dynamic_variables: { participantes: names } }));
+      bot.ws.onmessage = (e) => { let m; try { m = JSON.parse(e.data); } catch { return; } onAgentMsg(m); };
+      bot.ws.onclose = () => { if (bot.ws) { bot.ws = null; stopBot(); } };
+      bot.ws.onerror = () => toast(`No se pudo conectar al ${BOT_NAME}`);
+      bot.timer = setInterval(botTick, 100);
+    } catch (e) {
+      console.warn('compa', e); toast(`No se pudo iniciar al ${BOT_NAME}`); stopBot();
+    }
+  }
+
+  function stopBot(fromServer) {
+    clearInterval(bot.timer); bot.timer = null;
+    if (bot.ws) { const w = bot.ws; bot.ws = null; try { w.close(); } catch {} }
+    for (const s of bot.playing) { try { s.stop(); } catch {} }
+    bot.playing.clear(); bot.playHead = 0; bot.ready = false;
+    for (const src of bot.sources.values()) { try { src.disconnect(); } catch {} }
+    bot.sources.clear(); bot.micGain = null;
+    if (bot.speaking) { bot.speaking = false; botSpeakingUI(false); }
+    if (!fromServer) wsSend({ type: 'bot', state: 'off' });
+  }
+
+  // Audio de la llamada -> agente (PCM 16 kHz, 16 bits, en base64)
+  function onMicFrames(f32) {
+    if (!bot.ready || !bot.ws || bot.ws.readyState !== 1) return;
+    const r = bot.ratio;
+    for (let pos = bot.frac || 0; pos < f32.length; pos += r) {
+      const i = Math.floor(pos), t = pos - i;
+      const a = f32[i], b = i + 1 < f32.length ? f32[i + 1] : a;
+      bot.pcm.push(a + (b - a) * t);
+      bot.frac = pos + r - f32.length;
+    }
+    if (bot.pcm.length >= 1600) {
+      const n = bot.pcm.length, out = new Int16Array(n);
+      for (let i = 0; i < n; i++) { const v = Math.max(-1, Math.min(1, bot.pcm[i])); out[i] = v < 0 ? v * 0x8000 : v * 0x7fff; }
+      bot.pcm = [];
+      bot.ws.send(JSON.stringify({ user_audio_chunk: b64FromInt16(out) }));
+    }
+  }
+
+  // Agente -> llamada
+  function onAgentMsg(m) {
+    switch (m.type) {
+      case 'conversation_initiation_metadata': {
+        const fmt = m.conversation_initiation_metadata_event?.agent_output_audio_format || 'pcm_16000';
+        bot.outRate = parseInt(fmt.split('_')[1], 10) || 16000;
+        bot.ready = true;
+        break;
+      }
+      case 'ping':
+        bot.ws?.send(JSON.stringify({ type: 'pong', event_id: m.ping_event?.event_id }));
+        break;
+      case 'audio': {
+        const ev = m.audio_event; if (!ev?.audio_base_64) break;
+        if (ev.event_id != null && ev.event_id <= bot.cutId) break;
+        playAgentPcm(ev.audio_base_64);
+        break;
+      }
+      case 'interruption':
+        bot.cutId = m.interruption_event?.event_id ?? bot.cutId;
+        for (const s of bot.playing) { try { s.stop(); } catch {} }
+        bot.playing.clear(); bot.playHead = 0;
+        break;
+      case 'agent_response': {
+        const t = m.agent_response_event?.agent_response;
+        if (t) wsSend({ type: 'bot', state: 'text', text: t });
+        break;
+      }
+    }
+  }
+
+  function playAgentPcm(b64) {
+    const bin = atob(b64), n = bin.length >> 1;
+    const buf = audioCtx.createBuffer(1, n, bot.outRate), ch = buf.getChannelData(0);
+    for (let i = 0; i < n; i++) {
+      let v = bin.charCodeAt(i * 2) | (bin.charCodeAt(i * 2 + 1) << 8);
+      if (v >= 0x8000) v -= 0x10000;
+      ch[i] = v / 0x8000;
+    }
+    const src = audioCtx.createBufferSource(); src.buffer = buf; src.connect(agentBus);
+    const at = Math.max(audioCtx.currentTime + 0.03, bot.playHead);
+    src.start(at); bot.playHead = at + buf.duration;
+    bot.playing.add(src); src.onended = () => bot.playing.delete(src);
+  }
+
+  // Estado "hablando" y compuerta del micrófono de quien lo invitó (evita que el compa se escuche a sí mismo)
+  function botTick() {
+    const now = audioCtx.currentTime;
+    const talking = bot.playHead > now;
+    if (talking) bot.quietSince = 0; else if (!bot.quietSince) bot.quietSince = now;
+    const speaking = talking || (bot.quietSince && now - bot.quietSince < 0.35);
+    if (bot.micGain) bot.micGain.gain.value = speaking ? 0 : 1;
+    if (speaking !== bot.speaking) {
+      bot.speaking = speaking;
+      botSpeakingUI(speaking);
+      wsSend({ type: 'bot', state: speaking ? 'speaking' : 'quiet' });
+    }
   }
 
   // ---------- Interfaz ----------
@@ -387,7 +608,8 @@
       if (!el.isConnected) return;
       an.getByteTimeDomainData(buf);
       let sum = 0; for (const v of buf) { const x = (v - 128) / 128; sum += x * x; }
-      const talking = Math.sqrt(sum / buf.length) > 0.035 && !(el.id === 'meEl' && muted);
+      const hostEl = botHost && (botHost.id === me ? $('meEl') : peers.get(botHost.id)?.el);
+      const talking = Math.sqrt(sum / buf.length) > 0.035 && !(el.id === 'meEl' && muted) && !(botEl?.classList.contains('speaking') && el === hostEl);
       if (el.classList.contains('speaking') !== talking) {
         el.classList.toggle('speaking', talking);
         const tag = el.querySelector('.tag');
@@ -441,6 +663,8 @@
   $('btnLeave').onclick = () => {
     joined = false;
     clearTimeout(retryTimer);
+    if (bot.ws) stopBot();
+    bot.node = null; botHost = null; botCard(false);
     if (ws) { ws.onclose = null; ws.close(); }
     for (const id of [...peers.keys()]) removePeer(id, true);
     localStream?.getTracks().forEach((t) => t.stop());
@@ -451,6 +675,7 @@
     muted = false; $('btnMute').classList.remove('on');
     $('btnMute').querySelector('use').setAttribute('href', '#i-mic');
     $('btnMute').querySelector('.lbl').textContent = 'Silenciar';
+    $('btnBot').classList.remove('on'); $('btnBot').disabled = false; $('btnBot').querySelector('.lbl').textContent = 'Compa IA';
   };
 
   $('btnInvite').onclick = async () => {
