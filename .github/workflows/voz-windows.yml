@@ -1,0 +1,32 @@
+name: Compilar Voz para Windows
+
+on:
+  push:
+    paths: ["voz-nativo/**", ".github/workflows/voz-windows.yml"]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: voz-nativo
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: voz-nativo
+
+      - name: Prueba de cancelación de eco
+        run: cargo test --release --no-default-features --test eco -- --nocapture
+
+      - name: Compilar
+        run: cargo build --release
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Voz-Windows
+          path: voz-nativo/target/release/voz.exe
