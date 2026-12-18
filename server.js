@@ -12,7 +12,7 @@ const fortnite = require('./fortnite');
 const PORT = process.env.PORT || 8080;
 const PUBLIC = path.join(__dirname, 'public');
 const rooms = new Map(); // clave de sala -> Set<ws>
-const bots = new Map();  // clave de sala -> { id, name } de quien tiene al compa IA en la llamada
+const bots = new Map();  // clave de sala -> { id, name } de quien tiene a Jarvis en la llamada
 
 const TYPES = {
   '.html': 'text/html; charset=utf-8',
