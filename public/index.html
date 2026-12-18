@@ -178,7 +178,7 @@
   </main>
   <footer>
     <button id="btnMute" class="ctrl" type="button"><span class="round"><svg class="ico lg"><use href="#i-mic"/></svg></span><span class="lbl">Silenciar</span></button>
-    <button id="btnBot" class="ctrl bot" type="button"><span class="round"><svg class="ico lg"><use href="#i-bot"/></svg></span><span class="lbl">Compa IA</span></button>
+    <button id="btnBot" class="ctrl bot" type="button"><span class="round"><svg class="ico lg"><use href="#i-bot"/></svg></span><span class="lbl">Jarvis</span></button>
     <button id="btnLeave" class="ctrl leave" type="button"><span class="round"><svg class="ico lg"><use href="#i-phone-off"/></svg></span><span>Salir</span></button>
   </footer>
 </section>
@@ -376,13 +376,13 @@
   }
 
 
-  // ---------- Compa IA (agente de voz de ElevenLabs) ----------
+  // ---------- Jarvis (agente de voz de ElevenLabs) ----------
   // Quien lo invita lo conecta desde su navegador: le manda el audio de TODOS los de la llamada
   // y mezcla la voz del agente en su propio audio de salida, así todos lo escuchan.
   const AGENT_ID = 'agent_8701ma3jmavyf24bgd393a4xfbds';
-  const BOT_NAME = 'Compa IA';
+  const BOT_NAME = 'Jarvis';
   let micSource = null, outDest = null, outStream = null, agentBus = null;
-  let botHost = null;   // { id, name } de quien tiene al compa en la llamada
+  let botHost = null;   // { id, name } de quien tiene a Jarvis en la llamada
   let botEl = null;
   const bot = { ws: null, node: null, sink: null, sources: new Map(), micGain: null, pcm: [], ratio: 3,
                 outRate: 16000, playHead: 0, playing: new Set(), speaking: false, quietSince: 0, timer: null, ready: false, cutId: -1 };
@@ -417,25 +417,23 @@
     const b = $('btnBot'), mine = botHost && botHost.id === me;
     b.classList.toggle('on', !!mine);
     b.disabled = !!(botHost && !mine);
-    b.querySelector('.lbl').textContent = mine ? 'Sacar compa' : (botHost ? 'Compa activo' : 'Compa IA');
+    b.querySelector('.lbl').textContent = mine ? 'Sacar a Jarvis' : (botHost ? 'Jarvis activo' : 'Jarvis');
   }
 
   function onBotMsg(m) {
     if (m.state === 'on') {
       botHost = { id: m.by, name: m.name };
       botCard(true, m.by === me ? 'tú' : m.name);
-      sysMsg(`${m.by === me ? 'Invitaste' : m.name + ' invitó'} al ${BOT_NAME}`, 'i-bot');
+      sysMsg(`${m.by === me ? 'Invitaste' : m.name + ' invitó'} a ${BOT_NAME}`, 'i-bot');
       if (m.by === me) startBot();
     } else if (m.state === 'off') {
       if (m.by === me) stopBot(true);
-      if (botHost) sysMsg(`El ${BOT_NAME} salió de la llamada`, 'i-logout');
+      if (botHost) sysMsg(`${BOT_NAME} salió de la llamada`, 'i-logout');
       botHost = null; botCard(false);
     } else if (m.state === 'busy') {
-      toast(`${m.name} ya tiene al ${BOT_NAME} en la llamada`);
+      toast(`${m.name} ya tiene a ${BOT_NAME} en la llamada`);
     } else if (m.state === 'speaking' || m.state === 'quiet') {
       botSpeakingUI(m.state === 'speaking');
-    } else if (m.state === 'text') {
-      chatMsg(BOT_NAME, m.text, m.at, false);
     }
     botButton();
   }
@@ -487,10 +485,10 @@
       bot.ws.onopen = () => bot.ws.send(JSON.stringify({ type: 'conversation_initiation_client_data', dynamic_variables: { participantes: names } }));
       bot.ws.onmessage = (e) => { let m; try { m = JSON.parse(e.data); } catch { return; } onAgentMsg(m); };
       bot.ws.onclose = () => { if (bot.ws) { bot.ws = null; stopBot(); } };
-      bot.ws.onerror = () => toast(`No se pudo conectar al ${BOT_NAME}`);
+      bot.ws.onerror = () => toast(`No se pudo conectar con ${BOT_NAME}`);
       bot.timer = setInterval(botTick, 100);
     } catch (e) {
-      console.warn('compa', e); toast(`No se pudo iniciar al ${BOT_NAME}`); stopBot();
+      console.warn('jarvis', e); toast(`No se pudo iniciar ${BOT_NAME}`); stopBot();
     }
   }
 
@@ -546,11 +544,6 @@
         for (const s of bot.playing) { try { s.stop(); } catch {} }
         bot.playing.clear(); bot.playHead = 0;
         break;
-      case 'agent_response': {
-        const t = m.agent_response_event?.agent_response;
-        if (t) wsSend({ type: 'bot', state: 'text', text: t });
-        break;
-      }
     }
   }
 
@@ -568,7 +561,7 @@
     bot.playing.add(src); src.onended = () => bot.playing.delete(src);
   }
 
-  // Estado "hablando" y compuerta del micrófono de quien lo invitó (evita que el compa se escuche a sí mismo)
+  // Estado "hablando" y compuerta del micrófono de quien lo invitó (evita que Jarvis se escuche a sí mismo)
   function botTick() {
     const now = audioCtx.currentTime;
     const talking = bot.playHead > now;
@@ -675,7 +668,7 @@
     muted = false; $('btnMute').classList.remove('on');
     $('btnMute').querySelector('use').setAttribute('href', '#i-mic');
     $('btnMute').querySelector('.lbl').textContent = 'Silenciar';
-    $('btnBot').classList.remove('on'); $('btnBot').disabled = false; $('btnBot').querySelector('.lbl').textContent = 'Compa IA';
+    $('btnBot').classList.remove('on'); $('btnBot').disabled = false; $('btnBot').querySelector('.lbl').textContent = 'Jarvis';
   };
 
   $('btnInvite').onclick = async () => {
