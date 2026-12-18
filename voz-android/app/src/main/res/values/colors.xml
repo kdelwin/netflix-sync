@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="bg">#0F0F10</color>
+    <color name="panel">#17171A</color>
+    <color name="panel2">#202024</color>
+    <color name="line">#2A2A2F</color>
+    <color name="red">#E50914</color>
+    <color name="red_dark">#B20710</color>
+    <color name="green">#22C55E</color>
+    <color name="amber">#F59E0B</color>
+    <color name="text">#F4F4F5</color>
+    <color name="muted">#A1A1AA</color>
+    <color name="dim">#71717A</color>
+    <color name="danger">#F87171</color>
+    <color name="danger_bg">#3F1215</color>
+</resources>
