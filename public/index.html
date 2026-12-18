@@ -3,119 +3,179 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#141414">
+<meta name="theme-color" content="#0f0f10">
 <title>Voz</title>
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" href="/icon-192.png">
 <link rel="apple-touch-icon" href="/icon-192.png">
 <style>
-  :root { --bg:#141414; --panel:#1f1f1f; --panel2:#2a2a2a; --red:#e50914; --green:#46d369; --text:#fff; --muted:#9a9a9a; }
-  * { box-sizing: border-box; }
-  html, body { margin:0; height:100%; background:var(--bg); color:var(--text); font:15px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
-  button { font:inherit; border:0; border-radius:10px; cursor:pointer; color:#fff; background:var(--panel2); padding:10px 14px; }
+  :root {
+    --bg:#0f0f10; --panel:#17171a; --panel2:#202024; --line:#2a2a2f;
+    --red:#e50914; --red2:#b20710; --green:#22c55e; --text:#f4f4f5; --muted:#a1a1aa; --dim:#71717a;
+  }
+  * { box-sizing:border-box; }
+  html, body { margin:0; height:100%; background:var(--bg); color:var(--text); font:15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; -webkit-font-smoothing:antialiased; }
+  button { font:inherit; border:0; cursor:pointer; color:inherit; background:none; }
   button:disabled { opacity:.5; cursor:default; }
-  input { font:inherit; width:100%; padding:12px; border-radius:10px; border:1px solid #333; background:var(--panel); color:#fff; outline:none; }
-  input:focus { border-color:var(--red); }
   .hidden { display:none !important; }
+  .ico { width:20px; height:20px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; flex:none; }
+  .ico.sm { width:16px; height:16px; }
+  .ico.lg { width:24px; height:24px; }
 
-  /* Entrada */
-  #join { max-width:380px; margin:0 auto; padding:48px 22px; }
-  #join h1 { margin:0 0 4px; font-size:34px; color:var(--red); display:flex; align-items:center; gap:10px; }
-  #join h1 img { width:40px; height:40px; border-radius:10px; }
-  #join p.sub { margin:0 0 26px; color:var(--muted); }
-  label { display:block; margin:14px 0 6px; color:#bbb; font-size:14px; }
-  .row { display:flex; gap:8px; }
-  #btnJoin { width:100%; margin-top:22px; background:var(--red); font-weight:600; padding:14px; font-size:16px; }
-  #joinErr { color:#ff6b6b; margin-top:12px; min-height:20px; }
+  /* ---------- Entrada ---------- */
+  #join { min-height:100%; display:flex; align-items:center; justify-content:center; padding:20px; }
+  .card { width:100%; max-width:380px; background:var(--panel); border:1px solid var(--line); border-radius:20px; padding:28px 24px; }
+  .brand { display:flex; align-items:center; gap:12px; margin-bottom:6px; }
+  .brand img { width:44px; height:44px; border-radius:12px; }
+  .brand h1 { margin:0; font-size:26px; letter-spacing:-.3px; }
+  .sub { margin:0 0 24px; color:var(--muted); font-size:14px; }
+  label { display:block; margin:16px 0 6px; color:var(--muted); font-size:13px; font-weight:500; }
+  .field { display:flex; align-items:center; gap:10px; background:var(--panel2); border:1px solid var(--line); border-radius:12px; padding:0 12px; transition:border-color .15s; }
+  .field:focus-within { border-color:var(--red); }
+  .field .ico { color:var(--dim); }
+  .field input { flex:1; min-width:0; padding:13px 0; border:0; background:none; color:var(--text); font:inherit; outline:none; }
+  .field input#room { letter-spacing:2px; text-transform:uppercase; font-weight:600; }
+  .icon-btn { display:grid; place-items:center; width:34px; height:34px; border-radius:9px; color:var(--muted); }
+  .icon-btn:hover { background:#2c2c31; color:var(--text); }
+  .primary { width:100%; margin-top:24px; display:flex; align-items:center; justify-content:center; gap:10px; background:var(--red); color:#fff; font-weight:600; padding:14px; border-radius:12px; font-size:15px; transition:background .15s; }
+  .primary:hover { background:var(--red2); }
+  #joinErr { color:#f87171; margin-top:12px; min-height:20px; font-size:14px; }
 
-  /* Llamada */
+  /* ---------- Llamada ---------- */
   #call { display:flex; flex-direction:column; height:100%; }
-  header { display:flex; align-items:center; gap:10px; padding:12px 14px; padding-top:max(12px, env(safe-area-inset-top)); background:var(--panel); border-bottom:1px solid #2c2c2c; }
-  header .room { font-weight:700; letter-spacing:1px; }
-  header .state { color:var(--muted); font-size:13px; }
+  header { display:flex; align-items:center; gap:12px; padding:12px 16px; padding-top:max(12px, env(safe-area-inset-top)); border-bottom:1px solid var(--line); background:var(--panel); }
+  header img { width:32px; height:32px; border-radius:9px; }
+  .room-chip { display:flex; align-items:center; gap:8px; font-weight:700; letter-spacing:1.5px; }
+  .status { display:flex; align-items:center; gap:6px; color:var(--muted); font-size:13px; }
+  .dot { width:8px; height:8px; border-radius:50%; background:var(--dim); }
+  .dot.ok { background:var(--green); box-shadow:0 0 0 3px rgba(34,197,94,.18); }
+  .dot.warn { background:#f59e0b; }
   header .grow { flex:1; }
-  #btnInvite { padding:8px 12px; font-size:14px; }
+  .ghost { display:flex; align-items:center; gap:8px; padding:9px 14px; border-radius:10px; background:var(--panel2); border:1px solid var(--line); font-size:14px; font-weight:500; }
+  .ghost:hover { background:#2a2a30; }
 
   main { flex:1; display:flex; min-height:0; }
-  #people { width:260px; padding:14px; border-right:1px solid #2c2c2c; overflow-y:auto; }
-  #people h2, #chatBox h2 { margin:0 0 10px; font-size:12px; text-transform:uppercase; letter-spacing:1px; color:var(--muted); }
-  .person { display:flex; align-items:center; gap:10px; padding:8px; border-radius:10px; }
-  .person + .person { margin-top:4px; }
-  .avatar { width:40px; height:40px; border-radius:50%; display:grid; place-items:center; font-weight:700; background:#3a3a3a; box-shadow:0 0 0 3px transparent; transition:box-shadow .12s; flex:none; }
-  .person.speaking .avatar { box-shadow:0 0 0 3px var(--green); }
-  .person .pname { flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-  .person .tag { font-size:12px; color:var(--muted); }
-  .person .mic { font-size:15px; }
+  .section-title { display:flex; align-items:center; gap:8px; margin:0 0 12px; font-size:12px; font-weight:600; text-transform:uppercase; letter-spacing:1px; color:var(--dim); }
 
-  #chatBox { flex:1; display:flex; flex-direction:column; min-width:0; padding:14px 14px 0; }
-  #msgs { flex:1; overflow-y:auto; padding-right:4px; }
-  .msg { margin:0 0 10px; }
-  .msg .who { font-weight:600; font-size:13px; }
-  .msg .who span { color:var(--muted); font-weight:400; margin-left:6px; font-size:12px; }
-  .msg .txt { white-space:pre-wrap; word-wrap:break-word; }
-  .msg.sys { color:var(--muted); font-size:13px; font-style:italic; }
+  #people { width:280px; padding:16px; border-right:1px solid var(--line); overflow-y:auto; }
+  #list { display:flex; flex-direction:column; gap:8px; }
+  .person { display:flex; align-items:center; gap:12px; padding:10px; border-radius:14px; background:var(--panel); border:1px solid var(--line); }
+  .avatar { width:42px; height:42px; border-radius:50%; display:grid; place-items:center; font-weight:700; font-size:15px; flex:none; box-shadow:0 0 0 2px var(--panel), 0 0 0 4px transparent; transition:box-shadow .12s; }
+  .person.speaking .avatar { box-shadow:0 0 0 2px var(--panel), 0 0 0 4px var(--green); }
+  .pinfo { flex:1; min-width:0; }
+  .pname { font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .tag { font-size:12px; color:var(--dim); }
+  .person.speaking .tag { color:var(--green); }
+  .mic { color:#f87171; display:grid; place-items:center; }
+  .mic:empty { display:none; }
+
+  #chatBox { flex:1; display:flex; flex-direction:column; min-width:0; padding:16px 16px 0; }
+  #msgs { flex:1; overflow-y:auto; display:flex; flex-direction:column; gap:8px; padding-bottom:6px; }
+  .msg { max-width:78%; align-self:flex-start; }
+  .msg .who { font-size:12px; color:var(--muted); margin:0 0 3px 4px; }
+  .msg .who time { color:var(--dim); margin-left:6px; }
+  .bubble { background:var(--panel2); border:1px solid var(--line); padding:9px 13px; border-radius:16px 16px 16px 4px; white-space:pre-wrap; word-wrap:break-word; }
+  .msg.mine { align-self:flex-end; }
+  .msg.mine .who { text-align:right; margin:0 4px 3px 0; }
+  .msg.mine .bubble { background:var(--red); border-color:var(--red); color:#fff; border-radius:16px 16px 4px 16px; }
+  .msg.sys { align-self:center; max-width:none; color:var(--dim); font-size:12px; display:flex; align-items:center; gap:6px; }
   #chatForm { display:flex; gap:8px; padding:12px 0; }
-  #chatForm button { background:var(--red); }
+  #chatForm .field { flex:1; }
+  .send { display:grid; place-items:center; width:48px; border-radius:12px; background:var(--red); color:#fff; }
+  .send:hover { background:var(--red2); }
 
-  footer { display:flex; justify-content:center; gap:14px; padding:14px; padding-bottom:max(14px, env(safe-area-inset-bottom)); background:var(--panel); border-top:1px solid #2c2c2c; }
-  footer button { width:58px; height:58px; border-radius:50%; font-size:22px; }
-  #btnMute.on { background:var(--red); }
-  #btnLeave { background:#b3261e; }
+  footer { display:flex; justify-content:center; gap:28px; padding:14px; padding-bottom:max(14px, env(safe-area-inset-bottom)); border-top:1px solid var(--line); background:var(--panel); }
+  .ctrl { display:flex; flex-direction:column; align-items:center; gap:6px; font-size:12px; color:var(--muted); }
+  .ctrl .round { width:56px; height:56px; border-radius:50%; display:grid; place-items:center; background:var(--panel2); border:1px solid var(--line); color:var(--text); transition:background .15s; }
+  .ctrl:hover .round { background:#2c2c31; }
+  .ctrl.on .round { background:#3f1215; border-color:#7f1d1d; color:#f87171; }
+  .ctrl.leave .round { background:var(--red); border-color:var(--red); color:#fff; }
+  .ctrl.leave:hover .round { background:var(--red2); }
 
-  #toast { position:fixed; left:50%; bottom:110px; transform:translateX(-50%); background:#333; padding:10px 16px; border-radius:10px; opacity:0; transition:opacity .2s; pointer-events:none; max-width:90%; text-align:center; }
-  #toast.show { opacity:1; }
+  #toast { position:fixed; left:50%; bottom:120px; transform:translateX(-50%) translateY(8px); background:#27272a; border:1px solid var(--line); padding:10px 16px; border-radius:12px; opacity:0; transition:.2s; pointer-events:none; max-width:90%; text-align:center; font-size:14px; }
+  #toast.show { opacity:1; transform:translateX(-50%); }
 
-  @media (max-width: 700px) {
+  @media (max-width:700px) {
+    header img { display:none; }
     main { flex-direction:column; }
-    #people { width:auto; border-right:0; border-bottom:1px solid #2c2c2c; overflow-x:auto; padding:10px 12px; }
-    #list { display:flex; gap:6px; }
-    #people h2 { display:none; }
-    .person { flex-direction:column; gap:4px; min-width:70px; padding:4px; text-align:center; }
-    .person + .person { margin-top:0; }
-    .person .pname { max-width:70px; font-size:13px; }
-    .person .tag { display:none; }
+    #people { width:auto; border-right:0; border-bottom:1px solid var(--line); padding:12px 12px 10px; overflow-x:auto; }
+    #people .section-title { display:none; }
+    #list { flex-direction:row; gap:14px; }
+    .person { flex-direction:column; gap:6px; padding:2px; min-width:64px; background:none; border:0; position:relative; }
+    .pinfo { text-align:center; }
+    .pname { max-width:72px; font-size:12px; font-weight:500; }
+    .tag { display:none; }
+    .mic { position:absolute; top:28px; left:calc(50% + 10px); background:var(--panel2); border-radius:50%; padding:3px; }
+    .mic .ico { width:12px; height:12px; }
+    #chatBox { padding:12px 12px 0; }
+    #chatBox .section-title { display:none; }
+    .ghost span { display:none; }
   }
 </style>
 </head>
 <body>
 
+<!-- Íconos (estilo Lucide, licencia ISC) -->
+<svg width="0" height="0" style="position:absolute">
+  <symbol id="i-mic" viewBox="0 0 24 24"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></symbol>
+  <symbol id="i-mic-off" viewBox="0 0 24 24"><line x1="2" x2="22" y1="2" y2="22"/><path d="M18.89 13.23A7.12 7.12 0 0 0 19 12v-2"/><path d="M5 10v2a7 7 0 0 0 12 5"/><path d="M15 9.34V5a3 3 0 0 0-5.68-1.33"/><path d="M9 9v3a3 3 0 0 0 5.12 2.12"/><line x1="12" x2="12" y1="19" y2="22"/></symbol>
+  <symbol id="i-phone" viewBox="0 0 24 24"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></symbol>
+  <symbol id="i-phone-off" viewBox="0 0 24 24"><path d="M10.68 13.31a16 16 0 0 0 3.41 2.6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7 2 2 0 0 1 1.72 2v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.42 19.42 0 0 1-3.33-2.67m-2.67-3.34a19.79 19.79 0 0 1-3.07-8.63A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91"/><line x1="22" x2="2" y1="2" y2="22"/></symbol>
+  <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></symbol>
+  <symbol id="i-shuffle" viewBox="0 0 24 24"><path d="M2 18h1.4c1.3 0 2.5-.6 3.3-1.7l6.1-8.6c.7-1.1 2-1.7 3.3-1.7H22"/><path d="m18 2 4 4-4 4"/><path d="M2 6h1.9c1.5 0 2.9.9 3.6 2.2"/><path d="M22 18h-5.9c-1.3 0-2.6-.7-3.3-1.8l-.5-.8"/><path d="m18 14 4 4-4 4"/></symbol>
+  <symbol id="i-send" viewBox="0 0 24 24"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></symbol>
+  <symbol id="i-user" viewBox="0 0 24 24"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></symbol>
+  <symbol id="i-hash" viewBox="0 0 24 24"><line x1="4" x2="20" y1="9" y2="9"/><line x1="4" x2="20" y1="15" y2="15"/><line x1="10" x2="8" y1="3" y2="21"/><line x1="16" x2="14" y1="3" y2="21"/></symbol>
+  <symbol id="i-users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></symbol>
+  <symbol id="i-chat" viewBox="0 0 24 24"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/></symbol>
+  <symbol id="i-login" viewBox="0 0 24 24"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><polyline points="10 17 15 12 10 7"/><line x1="15" x2="3" y1="12" y2="12"/></symbol>
+  <symbol id="i-logout" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/></symbol>
+</svg>
+
 <section id="join">
-  <h1><img src="/icon-192.png" alt="">Voz</h1>
-  <p class="sub">Hablen por voz y chat con un código de sala.</p>
-  <label for="name">Tu nombre</label>
-  <input id="name" maxlength="24" placeholder="Kevin" autocomplete="nickname">
-  <label for="room">Código de sala</label>
-  <div class="row">
-    <input id="room" maxlength="16" placeholder="ABC123" autocapitalize="characters" autocomplete="off">
-    <button id="btnGen" title="Generar código" type="button">🎲</button>
+  <div class="card">
+    <div class="brand"><img src="/icon-192.png" alt=""><h1>Voz</h1></div>
+    <p class="sub">Llamadas de voz y chat con tus amigos usando un código de sala.</p>
+    <label for="name">Tu nombre</label>
+    <div class="field"><svg class="ico"><use href="#i-user"/></svg><input id="name" maxlength="24" placeholder="Kevin" autocomplete="nickname"></div>
+    <label for="room">Código de sala</label>
+    <div class="field">
+      <svg class="ico"><use href="#i-hash"/></svg>
+      <input id="room" maxlength="16" placeholder="ABC123" autocapitalize="characters" autocomplete="off">
+      <button id="btnGen" class="icon-btn" title="Generar código" type="button"><svg class="ico sm"><use href="#i-shuffle"/></svg></button>
+    </div>
+    <button id="btnJoin" class="primary" type="button"><svg class="ico"><use href="#i-phone"/></svg>Entrar a la llamada</button>
+    <div id="joinErr"></div>
   </div>
-  <button id="btnJoin" type="button">Entrar a la llamada</button>
-  <div id="joinErr"></div>
 </section>
 
 <section id="call" class="hidden">
   <header>
+    <img src="/icon-192.png" alt="">
     <div>
-      <div class="room" id="roomLabel"></div>
-      <div class="state" id="stateLabel">Conectando…</div>
+      <div class="room-chip"><svg class="ico sm"><use href="#i-hash"/></svg><span id="roomLabel"></span></div>
+      <div class="status"><span class="dot" id="stateDot"></span><span id="stateLabel">Conectando…</span></div>
     </div>
     <div class="grow"></div>
-    <button id="btnInvite" type="button">🔗 Invitar</button>
+    <button id="btnInvite" class="ghost" type="button"><svg class="ico sm"><use href="#i-link"/></svg><span>Invitar</span></button>
   </header>
   <main>
-    <div id="people"><h2>En la llamada</h2><div id="list"></div></div>
+    <div id="people">
+      <h2 class="section-title"><svg class="ico sm"><use href="#i-users"/></svg>En la llamada</h2>
+      <div id="list"></div>
+    </div>
     <div id="chatBox">
-      <h2>Chat</h2>
+      <h2 class="section-title"><svg class="ico sm"><use href="#i-chat"/></svg>Chat</h2>
       <div id="msgs"></div>
       <form id="chatForm" autocomplete="off">
-        <input id="chatInput" maxlength="1000" placeholder="Escribe un mensaje…">
-        <button type="submit">Enviar</button>
+        <div class="field"><input id="chatInput" maxlength="1000" placeholder="Escribe un mensaje…"></div>
+        <button type="submit" class="send" title="Enviar"><svg class="ico"><use href="#i-send"/></svg></button>
       </form>
     </div>
   </main>
   <footer>
-    <button id="btnMute" type="button" title="Silenciar micrófono">🎤</button>
-    <button id="btnLeave" type="button" title="Salir">📞</button>
+    <button id="btnMute" class="ctrl" type="button"><span class="round"><svg class="ico lg"><use href="#i-mic"/></svg></span><span class="lbl">Silenciar</span></button>
+    <button id="btnLeave" class="ctrl leave" type="button"><span class="round"><svg class="ico lg"><use href="#i-phone-off"/></svg></span><span>Salir</span></button>
   </footer>
 </section>
 
@@ -128,7 +188,7 @@
   const WS_URL = (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host;
 
   let ws = null, me = null, myName = '', room = '', joined = false, retryTimer = null;
-  let localStream = null, muted = false, audioCtx = null;
+  let localStream = null, muted = false, audioCtx = null, unread = 0;
   const peers = new Map(); // id -> { id, name, pc, audio, el, analyser, muted, queue }
 
   // ---------- Utilidades ----------
@@ -176,14 +236,14 @@
     store.set('voz_name', myName); store.set('voz_room', room);
     history.replaceState(null, '', '/?sala=' + encodeURIComponent(room));
     $('join').classList.add('hidden'); $('call').classList.remove('hidden');
-    $('roomLabel').textContent = 'Sala ' + room;
+    $('roomLabel').textContent = room;
     joined = true;
-    addPerson('me', myName + ' (tú)', localStream, true);
+    addPerson('me', myName, localStream, true);
     connect();
   };
 
   // ---------- WebSocket ----------
-  function setState(t) { $('stateLabel').textContent = t; }
+  function setState(t, kind) { $('stateLabel').textContent = t; $('stateDot').className = 'dot' + (kind ? ' ' + kind : ''); }
 
   function connect() {
     clearTimeout(retryTimer);
@@ -197,14 +257,14 @@
     ws.onclose = () => {
       for (const id of [...peers.keys()]) removePeer(id, true);
       if (!joined) return;
-      setState('Reconectando…');
+      setState('Reconectando…', 'warn');
       retryTimer = setTimeout(connect, 2500);
     };
   }
 
   function updateCount() {
     const n = peers.size + 1;
-    setState(n === 1 ? 'Solo tú · comparte el código' : `${n} en la llamada`);
+    setState(n === 1 ? 'Solo tú · comparte el código' : `${n} en la llamada`, 'ok');
   }
 
   async function handle(m) {
@@ -218,9 +278,9 @@
         if (m.id === me) break;
         if (m.event === 'join') {
           if (!peers.has(m.id)) await makePeer(m.id, m.name, false);
-          sysMsg(`${m.name} entró`); beep(880, 150);
+          sysMsg(`${m.name} entró`, 'i-login'); beep(880, 150);
         } else {
-          removePeer(m.id); sysMsg(`${m.name} salió`); beep(440, 200);
+          removePeer(m.id); sysMsg(`${m.name} salió`, 'i-logout'); beep(440, 200);
         }
         updateCount();
         break;
@@ -230,12 +290,12 @@
         break;
       }
       case 'chat':
-        chatMsg(m.id === me ? myName : m.name, m.text, m.at);
-        if (m.id !== me) { beep(660, 90); if (document.hidden) document.title = '💬 Voz'; }
+        chatMsg(m.id === me ? 'Tú' : m.name, m.text, m.at, m.id === me);
+        if (m.id !== me) { beep(660, 90); if (document.hidden) { unread++; document.title = `(${unread}) Voz`; } }
         break;
       case 'status': {
         const p = peers.get(m.id); if (!p) break;
-        p.muted = m.muted; p.el.querySelector('.mic').textContent = m.muted ? '🔇' : '';
+        p.muted = m.muted; setMicIcon(p.el, m.muted);
         break;
       }
     }
@@ -263,7 +323,7 @@
     pc.onconnectionstatechange = () => {
       const tag = p.el.querySelector('.tag');
       const s = pc.connectionState;
-      tag.textContent = { connecting: 'conectando…', connected: '', disconnected: 'inestable…', failed: 'sin conexión' }[s] ?? '';
+      tag.textContent = { connecting: 'Conectando…', connected: 'En la llamada', disconnected: 'Conexión inestable', failed: 'Sin conexión' }[s] ?? '';
       if (s === 'failed') { toast(`No se pudo conectar con ${name}. Puede ser la red (datos móviles o firewall).`); pc.restartIce?.(); }
     };
 
@@ -305,11 +365,11 @@
   function addPerson(id, name, stream, isMe) {
     const el = document.createElement('div');
     el.className = 'person';
-    el.innerHTML = '<div class="avatar"></div><div class="pname"></div><span class="tag"></span><span class="mic"></span>';
+    el.innerHTML = '<div class="avatar"></div><div class="pinfo"><div class="pname"></div><div class="tag"></div></div><span class="mic"></span>';
     el.querySelector('.avatar').textContent = initials(isMe ? myName : name);
     el.querySelector('.avatar').style.background = colorFor(isMe ? myName : name);
-    el.querySelector('.pname').textContent = name;
-    if (!isMe) el.querySelector('.tag').textContent = 'conectando…';
+    el.querySelector('.pname').textContent = isMe ? myName : name;
+    el.querySelector('.tag').textContent = isMe ? 'Tú' : 'Conectando…';
     if (isMe) el.id = 'meEl';
     $('list').appendChild(el);
     if (stream) watchLevel(el, stream);
@@ -328,7 +388,12 @@
       an.getByteTimeDomainData(buf);
       let sum = 0; for (const v of buf) { const x = (v - 128) / 128; sum += x * x; }
       const talking = Math.sqrt(sum / buf.length) > 0.035 && !(el.id === 'meEl' && muted);
-      el.classList.toggle('speaking', talking);
+      if (el.classList.contains('speaking') !== talking) {
+        el.classList.toggle('speaking', talking);
+        const tag = el.querySelector('.tag');
+        if (talking) { el.dataset.prev = tag.textContent; tag.textContent = 'Hablando'; }
+        else if (el.dataset.prev) tag.textContent = el.dataset.prev;
+      }
       setTimeout(tick, 100);
     };
     tick();
@@ -340,13 +405,20 @@
     box.appendChild(node);
     if (atBottom) box.scrollTop = box.scrollHeight;
   }
-  function sysMsg(t) { const d = document.createElement('div'); d.className = 'msg sys'; d.textContent = t; addMsg(d); }
-  function chatMsg(who, text, at) {
-    const d = document.createElement('div'); d.className = 'msg';
+  function sysMsg(t, icon) {
+    const d = document.createElement('div'); d.className = 'msg sys';
+    if (icon) d.innerHTML = `<svg class="ico sm"><use href="#${icon}"/></svg>`;
+    d.append(t); addMsg(d);
+  }
+  function setMicIcon(el, off) {
+    el.querySelector('.mic').innerHTML = off ? '<svg class="ico sm"><use href="#i-mic-off"/></svg>' : '';
+  }
+  function chatMsg(who, text, at, mine) {
+    const d = document.createElement('div'); d.className = 'msg' + (mine ? ' mine' : '');
     const w = document.createElement('div'); w.className = 'who'; w.textContent = who;
-    const s = document.createElement('span'); s.textContent = new Date(at || Date.now()).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    const s = document.createElement('time'); s.textContent = new Date(at || Date.now()).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
     w.appendChild(s);
-    const t = document.createElement('div'); t.className = 'txt'; t.textContent = text;
+    const t = document.createElement('div'); t.className = 'bubble'; t.textContent = text;
     d.append(w, t); addMsg(d);
   }
 
@@ -360,8 +432,9 @@
     muted = !muted;
     for (const t of localStream.getAudioTracks()) t.enabled = !muted;
     $('btnMute').classList.toggle('on', muted);
-    $('btnMute').textContent = muted ? '🔇' : '🎤';
-    $('meEl').querySelector('.mic').textContent = muted ? '🔇' : '';
+    $('btnMute').querySelector('use').setAttribute('href', muted ? '#i-mic-off' : '#i-mic');
+    $('btnMute').querySelector('.lbl').textContent = muted ? 'Activar' : 'Silenciar';
+    setMicIcon($('meEl'), muted);
     wsSend({ type: 'status', muted });
   };
 
@@ -375,6 +448,9 @@
     $('list').innerHTML = ''; $('msgs').innerHTML = '';
     $('call').classList.add('hidden'); $('join').classList.remove('hidden');
     $('btnJoin').disabled = false;
+    muted = false; $('btnMute').classList.remove('on');
+    $('btnMute').querySelector('use').setAttribute('href', '#i-mic');
+    $('btnMute').querySelector('.lbl').textContent = 'Silenciar';
   };
 
   $('btnInvite').onclick = async () => {
@@ -384,7 +460,7 @@
     try { await navigator.clipboard.writeText(link); toast('Enlace copiado'); } catch { prompt('Copia este enlace:', link); }
   };
 
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) document.title = 'Voz'; });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { unread = 0; document.title = 'Voz'; } });
   document.addEventListener('click', () => { audioCtx?.resume(); for (const p of peers.values()) p.audio?.play().catch(() => {}); });
 
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
