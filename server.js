@@ -7,10 +7,12 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const { WebSocketServer } = require('ws');
+const fortnite = require('./fortnite');
 
 const PORT = process.env.PORT || 8080;
 const PUBLIC = path.join(__dirname, 'public');
 const rooms = new Map(); // clave de sala -> Set<ws>
+const bots = new Map();  // clave de sala -> { id, name } de quien tiene al compa IA en la llamada
 
 const TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -24,6 +26,7 @@ const TYPES = {
 const server = http.createServer((req, res) => {
   const url = decodeURIComponent((req.url || '/').split('?')[0]);
   if (url === '/health') { res.writeHead(200, { 'Content-Type': 'text/plain' }); res.end('Netflix Sync OK'); return; }
+  if (url.startsWith('/api/fortnite/')) { fortnite.handle(req, res, url); return; }
 
   const file = url === '/' ? 'index.html' : url.replace(/^\/+/, '');
   const full = path.normalize(path.join(PUBLIC, file));
@@ -56,7 +59,11 @@ function leave(ws) {
   const room = rooms.get(ws.room);
   if (room) {
     room.delete(ws);
-    if (room.size === 0) rooms.delete(ws.room);
+    if (bots.get(ws.room)?.id === ws.id) {
+      bots.delete(ws.room);
+      broadcast(ws, { type: 'bot', state: 'off', by: ws.id, name: ws.name });
+    }
+    if (room.size === 0) { rooms.delete(ws.room); bots.delete(ws.room); }
     else broadcast(ws, { type: 'presence', event: 'leave', id: ws.id, name: ws.name, count: room.size });
   }
   ws.room = null;
@@ -81,7 +88,7 @@ wss.on('connection', (ws) => {
       if (!rooms.has(ws.room)) rooms.set(ws.room, new Set());
       const room = rooms.get(ws.room);
       if (msg.app === 'voz') {
-        send(ws, { type: 'peers', you: ws.id, peers: [...room].map((p) => ({ id: p.id, name: p.name })) });
+        send(ws, { type: 'peers', you: ws.id, peers: [...room].map((p) => ({ id: p.id, name: p.name })), bot: bots.get(ws.room) || null });
       }
       room.add(ws);
       broadcast(ws, { type: 'presence', event: 'join', id: ws.id, name: ws.name, count: room.size }, true);
@@ -115,6 +122,25 @@ wss.on('connection', (ws) => {
     // --- Voz: chat de texto y estado (silenciado) ---
     if (msg.type === 'chat' && typeof msg.text === 'string' && msg.text.trim()) {
       broadcast(ws, { type: 'chat', id: ws.id, name: ws.name, text: msg.text.slice(0, 1000), at: Date.now() }, true);
+      return;
+    }
+    // --- Voz: compa IA (solo una persona por sala lo puede tener conectado) ---
+    if (msg.type === 'bot') {
+      const cur = bots.get(ws.room);
+      if (msg.state === 'on') {
+        if (cur && cur.id !== ws.id) { send(ws, { type: 'bot', state: 'busy', by: cur.id, name: cur.name }); return; }
+        bots.set(ws.room, { id: ws.id, name: ws.name });
+        broadcast(ws, { type: 'bot', state: 'on', by: ws.id, name: ws.name }, true);
+      } else if (cur?.id === ws.id) {
+        if (msg.state === 'off') {
+          bots.delete(ws.room);
+          broadcast(ws, { type: 'bot', state: 'off', by: ws.id, name: ws.name }, true);
+        } else if (msg.state === 'speaking' || msg.state === 'quiet') {
+          broadcast(ws, { type: 'bot', state: msg.state, by: ws.id });
+        } else if (msg.state === 'text' && typeof msg.text === 'string') {
+          broadcast(ws, { type: 'bot', state: 'text', by: ws.id, text: msg.text.slice(0, 1000), at: Date.now() }, true);
+        }
+      }
       return;
     }
     if (msg.type === 'status') {
